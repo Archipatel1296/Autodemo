@@ -1,0 +1,116 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>Auth Demo</title>
+  <style>
+    body { font-family: Arial; max-width: 720px; margin: 24px auto; }
+    input { padding: 8px; margin: 4px 0; width: 100%; }
+    button { padding: 10px; margin-right: 8px; margin-top: 8px; }
+    pre { background:#f4f4f4; padding:12px; overflow:auto; }
+  </style>
+</head>
+<body>
+  <h2>Login / Logout Demo (UI → REST API → DB)</h2>
+
+  <label>Email</label>
+  <input id="email" placeholder="a@test.com"/>
+
+  <label>Password</label>
+  <input id="password" type="password" placeholder="123456"/>
+
+  <div style="margin-top:10px;">
+    <button onclick="register()">Register</button>
+    <button onclick="login()">Login</button>
+    <button onclick="me()">Call /me</button>
+    <button onclick="refresh()">Refresh token</button>
+    <button onclick="logout()">Logout</button>
+  </div>
+
+  <h3>Output</h3>
+  <pre id="out"></pre>
+
+<script>
+const out = (x) => document.getElementById("out").textContent =
+  typeof x === "string" ? x : JSON.stringify(x, null, 2);
+
+const getTokens = () => ({
+  access: localStorage.getItem("accessToken"),
+  refresh: localStorage.getItem("refreshToken"),
+});
+
+async function register() {
+  const email = document.getElementById("email").value;
+  const password = document.getElementById("password").value;
+
+  const r = await fetch("/auth/register", {
+    method:"POST",
+    headers:{ "Content-Type":"application/json" },
+    body: JSON.stringify({ email, password })
+  });
+
+  const data = await r.json().catch(() => ({}));
+  if (r.ok) {
+    localStorage.setItem("accessToken", data.accessToken);
+    localStorage.setItem("refreshToken", data.refreshToken);
+  }
+  out({ status:r.status, data, tokens:getTokens() });
+}
+
+async function login() {
+  const email = document.getElementById("email").value;
+  const password = document.getElementById("password").value;
+
+  const r = await fetch("/auth/login", {
+    method:"POST",
+    headers:{ "Content-Type":"application/json" },
+    body: JSON.stringify({ email, password })
+  });
+
+  const data = await r.json().catch(() => ({}));
+  if (r.ok) {
+    localStorage.setItem("accessToken", data.accessToken);
+    localStorage.setItem("refreshToken", data.refreshToken);
+  }
+  out({ status:r.status, data, tokens:getTokens() });
+}
+
+async function me() {
+  const { access } = getTokens();
+  const r = await fetch("/me", {
+    headers: access ? { "Authorization": "Bearer " + access } : {}
+  });
+
+  const data = await r.json().catch(() => ({}));
+  out({ status:r.status, data, tokens:getTokens() });
+}
+
+async function refresh() {
+  const { refresh } = getTokens();
+  const r = await fetch("/auth/refresh", {
+    method:"POST",
+    headers:{ "Content-Type":"application/json" },
+    body: JSON.stringify({ refreshToken: refresh })
+  });
+
+  const data = await r.json().catch(() => ({}));
+  if (r.ok && data.accessToken) localStorage.setItem("accessToken", data.accessToken);
+  out({ status:r.status, data, tokens:getTokens() });
+}
+
+async function logout() {
+  const { refresh } = getTokens();
+  const r = await fetch("/auth/logout", {
+    method:"POST",
+    headers:{ "Content-Type":"application/json" },
+    body: JSON.stringify({ refreshToken: refresh })
+  });
+
+  const data = await r.json().catch(() => ({}));
+  localStorage.removeItem("accessToken");
+  localStorage.removeItem("refreshToken");
+  out({ status:r.status, data, tokens:getTokens() });
+}
+</script>
+</body>
+</html>
